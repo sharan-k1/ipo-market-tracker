@@ -1,0 +1,14 @@
+{
+  "name": "IPO & Market Tracker",
+  "short_name": "IPO & Market",
+  "description": "Open and upcoming IPOs with GMP-based profit, market trends and stock news.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0f1420",
+  "theme_color": "#0f1420",
+  "orientation": "portrait-primary",
+  "icons": [
+    {"src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable"}
+  ]
+}

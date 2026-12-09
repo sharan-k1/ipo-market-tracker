@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1420">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="IPO & Market">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<title>IPO &amp; Market Tracker</title>
+<style>
+  :root{
+    --bg:#0f1420; --panel:#161d2e; --panel2:#1c2438; --border:#2a3450;
+    --text:#e8ecf6; --muted:#8b93a7; --green:#22c55e; --red:#ef4444;
+    --orange:#f59e0b; --blue:#3b82f6; --accent:#7c9bff;
+  }
+  *{box-sizing:border-box;}
+  html{-webkit-text-size-adjust:100%;}
+  body{
+    margin:0; font-family:'Segoe UI',Roboto,Arial,sans-serif;
+    background:linear-gradient(180deg,#0b0f18,#0f1420 200px); color:var(--text);
+    min-height:100vh; overscroll-behavior-y:contain;
+  }
+  a{color:inherit;}
+  header{
+    padding:calc(18px + env(safe-area-inset-top)) 28px 0; border-bottom:1px solid var(--border);
+  }
+  .head-row{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px;}
+  header h1{margin:0; font-size:22px;}
+  header p{margin:4px 0 0; color:var(--muted); font-size:13px;}
+  .header-actions{display:flex; align-items:center; gap:10px; font-size:13px; color:var(--muted); flex-wrap:wrap;}
+  button{
+    cursor:pointer; border:1px solid var(--border); background:var(--panel2); color:var(--text);
+    padding:8px 14px; border-radius:8px; font-size:13px; transition:.15s; min-height:40px;
+    touch-action:manipulation;
+  }
+  button:hover{border-color:var(--accent); color:var(--accent);}
+  button:disabled{opacity:.6; cursor:wait;}
+  #refreshBtn.spin .ico{display:inline-block; animation:spin 1s linear infinite;}
+  @keyframes spin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+
+  nav.views{display:flex; gap:4px; margin-top:14px; overflow-x:auto; scrollbar-width:none;}
+  nav.views::-webkit-scrollbar{display:none;}
+  nav.views button{
+    border:none; border-bottom:3px solid transparent; border-radius:0; background:none;
+    color:var(--muted); font-size:15px; font-weight:600; padding:10px 16px; flex:0 0 auto;
+  }
+  nav.views button.active{color:var(--text); border-bottom-color:var(--accent);}
+
+  .container{padding:20px 28px calc(60px + env(safe-area-inset-bottom)); max-width:1500px; margin:0 auto;}
+  .view{display:none;} .view.active{display:block;}
+  .section-title{font-size:15px; font-weight:700; margin:26px 0 12px; display:flex; align-items:center; gap:8px;}
+  .section-title .muted{font-weight:400; font-size:12px; color:var(--muted);}
+
+  .summary{display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:14px; margin-bottom:20px;}
+  .card{background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:16px 18px; min-width:0;}
+  .card .label{color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.04em;}
+  .card .value{font-size:22px; font-weight:700; margin-top:6px;}
+  .card .sub{font-size:12px; color:var(--muted); margin-top:4px;}
+  .card.best .value{color:var(--green);}
+
+  .toolbar{
+    display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:16px;
+    background:var(--panel); border:1px solid var(--border); padding:12px 14px; border-radius:12px;
+  }
+  .tabs{display:flex; gap:6px; flex-wrap:wrap;}
+  .tabs button.active{background:var(--accent); color:#0b0f18; border-color:var(--accent); font-weight:600;}
+  input[type=text], select{
+    background:var(--panel2); border:1px solid var(--border); color:var(--text);
+    padding:8px 12px; border-radius:8px; font-size:13px; min-height:40px;
+  }
+  input[type=text]{flex:1; min-width:160px;}
+
+  .status-msg{text-align:center; padding:40px; color:var(--muted);}
+  .notice{font-size:12px; color:var(--muted); margin:-6px 0 14px;}
+  .notice.warn{color:var(--orange);}
+
+  .grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:14px;}
+  .ipo-card{
+    background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:16px;
+    display:flex; flex-direction:column; gap:10px; position:relative; overflow:hidden;
+  }
+  .ipo-card::before{content:''; position:absolute; left:0; top:0; bottom:0; width:4px;}
+  .ipo-card.status-open::before{background:var(--green);}
+  .ipo-card.status-upcoming::before{background:var(--orange);}
+  .ipo-card.status-listed::before{background:var(--accent);}
+  .badge.listed{background:rgba(124,155,255,.15); color:var(--accent); border:1px solid rgba(124,155,255,.35);}
+  .ipo-card .sub{font-size:12px; color:var(--muted);}
+  .ipo-card .sub a{color:var(--accent);}
+  .ipo-top{display:flex; justify-content:space-between; align-items:flex-start; gap:8px;}
+  .ipo-name{font-size:15.5px; font-weight:700; line-height:1.3;}
+  .ipo-name a{text-decoration:none;} .ipo-name a:hover{color:var(--accent);}
+  .badges{display:flex; gap:6px; margin-top:6px; flex-wrap:wrap;}
+  .badge{padding:2px 9px; border-radius:20px; font-size:11px; font-weight:600; white-space:nowrap;}
+  .badge.open{background:rgba(34,197,94,.15); color:var(--green); border:1px solid rgba(34,197,94,.35);}
+  .badge.upcoming{background:rgba(245,158,11,.15); color:var(--orange); border:1px solid rgba(245,158,11,.35);}
+  .badge.cat{background:rgba(59,130,246,.15); color:var(--blue); border:1px solid rgba(59,130,246,.35);}
+  .badge.anchor{background:rgba(124,155,255,.15); color:var(--accent); border:1px solid rgba(124,155,255,.35);}
+  .badge.up{background:rgba(34,197,94,.15); color:var(--green);}
+  .badge.down{background:rgba(239,68,68,.15); color:var(--red);}
+  .badge.flat{background:rgba(139,147,167,.15); color:var(--muted);}
+  .profit-box{background:var(--panel2); border-radius:10px; padding:10px 12px; display:flex; justify-content:space-between; align-items:center;}
+  .plabel{font-size:11px; color:var(--muted); text-transform:uppercase;}
+  .pval{font-size:19px; font-weight:800;}
+  .pos{color:var(--green);} .neg{color:var(--red);} .flat{color:var(--muted);}
+  .gmp-pct{font-size:12px; font-weight:700; padding:3px 8px; border-radius:6px; white-space:nowrap;}
+  .gmp-pct.pos{background:rgba(34,197,94,.15);} .gmp-pct.neg{background:rgba(239,68,68,.15);} .gmp-pct.flat{background:rgba(139,147,167,.15);}
+  .details{display:grid; grid-template-columns:1fr 1fr; gap:6px 12px; font-size:12.5px;}
+  .details div{display:flex; justify-content:space-between; gap:6px; border-bottom:1px dashed var(--border); padding:3px 0; min-width:0;}
+  .details .k{color:var(--muted);} .details .v{font-weight:600; text-align:right;}
+  .dates{display:flex; justify-content:space-between; gap:8px; font-size:11.5px; color:var(--muted);}
+  .dates b{color:var(--text);}
+  .updated{font-size:10.5px; color:var(--muted); text-align:right; margin-top:-4px;}
+
+  /* Market */
+  .idx-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:12px;}
+  .idx .value{font-size:20px;}
+  .idx .chg{font-size:13px; font-weight:700; margin-top:4px;}
+  .idx svg{display:block; width:100%; height:40px; margin-top:8px;}
+  .breadth{display:flex; height:12px; border-radius:6px; overflow:hidden; margin:8px 0 6px; background:var(--panel2);}
+  .breadth .a{background:var(--green);} .breadth .d{background:var(--red);} .breadth .u{background:var(--muted);}
+  .two-col{display:grid; grid-template-columns:1fr 1fr; gap:14px;}
+  table.list{width:100%; border-collapse:collapse; font-size:13px;}
+  table.list td{padding:8px 4px; border-bottom:1px dashed var(--border);}
+  table.list td.r{text-align:right; white-space:nowrap;}
+  table.list .sym{color:var(--muted); font-size:11px;}
+  .alerts{display:flex; flex-direction:column; gap:8px;}
+  .alert{display:flex; justify-content:space-between; align-items:center; gap:10px; background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:10px 14px; font-size:13px;}
+  .alert .what{color:var(--muted);}
+
+  /* News */
+  .news{display:flex; flex-direction:column; gap:10px;}
+  .news-item{background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:12px 16px;}
+  .news-item a{text-decoration:none; font-weight:600; font-size:14.5px; line-height:1.4;}
+  .news-item a:hover{color:var(--accent);}
+  .news-meta{font-size:11.5px; color:var(--muted); margin-top:6px; display:flex; flex-wrap:wrap; gap:6px; align-items:center;}
+
+  footer{text-align:center; color:var(--muted); font-size:11.5px; padding:20px 16px calc(20px + env(safe-area-inset-bottom)); border-top:1px solid var(--border); line-height:1.6;}
+  footer a{color:var(--accent);}
+
+  @media (max-width:700px){
+    header{padding:calc(14px + env(safe-area-inset-top)) 14px 0;}
+    header h1{font-size:19px;}
+    .header-actions{width:100%; justify-content:space-between;}
+    .container{padding:12px 12px calc(28px + env(safe-area-inset-bottom));}
+    .summary{grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px;}
+    .card{padding:13px 12px;}
+    .card .value{font-size:18px;}
+    .toolbar{position:sticky; top:0; z-index:10; display:grid; grid-template-columns:1fr; gap:8px; background:rgba(22,29,46,.96);}
+    .tabs{flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none;}
+    .tabs button{flex:0 0 auto;}
+    .grid, .two-col{grid-template-columns:1fr;}
+    .idx-grid{grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px;}
+  }
+  @media (max-width:380px){
+    .summary, .details{grid-template-columns:1fr;}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="head-row">
+    <div>
+      <h1>📈 IPO &amp; Market Tracker</h1>
+      <p>IPO GMP profits, market trends and stock news, updated automatically</p>
+    </div>
+    <div class="header-actions">
+      <span id="lastUpdated">Loading…</span>
+      <span id="countdown"></span>
+      <button id="refreshBtn"><span class="ico">⟳</span> Refresh</button>
+    </div>
+  </div>
+  <nav class="views" id="views">
+    <button data-view="ipos" class="active">IPOs</button>
+    <button data-view="market">Market</button>
+    <button data-view="news">News</button>
+  </nav>
+</header>
+
+<div class="container">
+
+  <!-- IPOs -->
+  <section class="view active" id="view-ipos">
+    <div class="summary" id="summary"></div>
+    <div class="toolbar">
+      <div class="tabs" id="tabs">
+        <button data-filter="all" class="active">All</button>
+        <button data-filter="open">🟢 Open</button>
+        <button data-filter="upcoming">🟠 Upcoming</button>
+        <button data-filter="mainboard">Mainboard</button>
+        <button data-filter="sme">SME</button>
+        <button data-filter="listed">✅ Listed (30 days)</button>
+      </div>
+      <input id="searchInput" type="text" placeholder="🔍 Search company name…">
+      <select id="sortSelect">
+        <option value="profit_desc">Sort: Highest Profit</option>
+        <option value="gmp_desc">Sort: Highest GMP %</option>
+        <option value="close_asc">Sort: Closing Soonest</option>
+        <option value="listing_asc">Sort: Listing Soonest</option>
+        <option value="name_asc">Sort: Name (A-Z)</option>
+      </select>
+    </div>
+    <div id="ipoNotice"></div>
+    <div id="content"><div class="status-msg">Fetching latest IPO data…</div></div>
+  </section>
+
+  <!-- Market -->
+  <section class="view" id="view-market">
+    <div id="marketNotice"></div>
+    <div class="idx-grid" id="indices"><div class="status-msg">Loading market data…</div></div>
+
+    <div class="section-title">Market breadth <span class="muted" id="breadthLabel"></span></div>
+    <div class="card" id="breadth"></div>
+
+    <div class="section-title">⚡ Stocks to watch <span class="muted">big moves and 52-week highs or lows</span></div>
+    <div class="alerts" id="alerts"></div>
+
+    <div class="two-col">
+      <div>
+        <div class="section-title">🟢 Top gainers</div>
+        <div class="card"><table class="list" id="gainers"></table></div>
+      </div>
+      <div>
+        <div class="section-title">🔴 Top losers</div>
+        <div class="card"><table class="list" id="losers"></table></div>
+      </div>
+    </div>
+
+    <div class="section-title">📰 Stocks in the news</div>
+    <div class="card"><table class="list" id="inNews"></table></div>
+  </section>
+
+  <!-- News -->
+  <section class="view" id="view-news">
+    <div class="toolbar">
+      <div class="tabs" id="newsTabs">
+        <button data-cat="all" class="active">All</button>
+        <button data-cat="market">Market</button>
+        <button data-cat="stocks">Stocks</button>
+        <button data-cat="ipo">IPO</button>
+      </div>
+      <input id="newsSearch" type="text" placeholder="🔍 Search headlines or a company…">
+    </div>
+    <div id="newsNotice"></div>
+    <div class="news" id="newsList"><div class="status-msg">Loading news…</div></div>
+  </section>
+
+</div>
+
+<footer>
+  IPO data: <a href="https://www.investorgain.com/report/live-ipo-gmp/331/ipo/" target="_blank" rel="noopener">investorgain.com</a> ·
+  Prices: Yahoo Finance (may be delayed) · News: publishers’ RSS feeds.<br>
+  GMP (Grey Market Premium) is indicative and unofficial and does not guarantee listing gains. Profit figures are estimates for one lot.
+  Nothing here is investment advice.
+</footer>
+
+<script>
+'use strict';
+
+/* ---------- helpers ---------- */
+const $ = (id) => document.getElementById(id);
+
+// Escape anything that comes from outside before putting it into HTML (fix #3).
+function esc(v) {
+  return String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function safeUrl(u) {
+  return /^https:\/\//i.test(u || '') ? u : null;
+}
+function decodeHtml(str) {
+  const ta = document.createElement('textarea');
+  ta.innerHTML = str || '';
+  return ta.value;
+}
+function stripTags(str) {
+  return decodeHtml(String(str || '').replace(/<[^>]*>/g, '')).trim();
+}
+function toNum(str) {
+  if (str === undefined || str === null) return NaN;
+  const n = parseFloat(String(str).replace(/[^0-9.\-]/g, ''));
+  return isNaN(n) ? NaN : n;
+}
+function inr(n, decimals = 0) {
+  if (n === null || n === undefined || isNaN(n)) return '—';
+  return '₹' + n.toLocaleString('en-IN', { maximumFractionDigits: decimals });
+}
+function num(n, d = 2) {
+  if (n === null || n === undefined || isNaN(n)) return '—';
+  return n.toLocaleString('en-IN', { minimumFractionDigits: d, maximumFractionDigits: d });
+}
+function signCls(n) { return n > 0 ? 'pos' : n < 0 ? 'neg' : 'flat'; }
+function pct(n) {
+  if (n === null || n === undefined || isNaN(n)) return '—';
+  return (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n).toFixed(2) + '%';
+}
+function arrow(n) { return n > 0 ? '▲' : n < 0 ? '▼' : '•'; }
+function timeAgo(iso) {
+  if (!iso) return '';
+  const mins = Math.round((Date.now() - new Date(iso)) / 60000);
+  if (isNaN(mins)) return '';
+  if (mins < 1) return 'just now';
+  if (mins < 60) return mins + ' min ago';
+  if (mins < 1440) return Math.round(mins / 60) + ' h ago';
+  return Math.round(mins / 1440) + ' d ago';
+}
+function fmtDate(iso) {
+  if (!iso) return 'TBA';
+  const d = new Date(String(iso).slice(0, 10) + 'T00:00:00');
+  return isNaN(d) ? 'TBA' : d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
+}
+function dateVal(iso) {
+  const d = iso ? new Date(String(iso).slice(0, 10) + 'T00:00:00') : null;
+  return d && !isNaN(d) ? d.getTime() : Infinity;
+}
+
+async function getJson(url) {
+  const res = await fetch(url, { cache: 'no-store' });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  return res.json();
+}
+
+/* ---------- IPOs ---------- */
+const LIVE_IPO_URL = () => {
+  const d = new Date();
+  const month = d.getMonth() + 1, year = d.getFullYear();
+  const fyStart = month >= 4 ? year : year - 1;
+  const fy = `${fyStart}-${String((fyStart + 1) % 100).padStart(2, '0')}`;
+  return `https://webnodejs.investorgain.com/cloud/v2/report/data-read/331/1/${month}/${year}/${fy}/0/all?search=&v=${Date.now()}`;
+};
+const IPO_CACHE_KEY = 'ipo-tracker-cache-v2';
+const isOpen = (s) => s === 'O' || s === 'CT';
+let allIpos = [];
+let listedIpos = [];
+let ipoState = { filter: 'all', search: '', sort: 'profit_desc' };
+
+function parseRow(row) {
+  const status = row['~ipo_status1'];
+  const category = row['~ipo_category1'] === 'SME' ? 'SME' : 'Mainboard';
+  const name = stripTags(row['~ipo_name'] || row['Name'] || '');
+  const link = row['~urlrewrite_folder_name'] ? 'https://www.investorgain.com' + row['~urlrewrite_folder_name'] : null;
+  const gmp = toNum(row['~max_gmp1']);
+  const gmpPct = toNum(row['~gmp_percent_calc']);
+  const price = toNum(row['Price (₹)']);
+  const lot = parseInt(String(row['Lot'] || '').replace(/[^0-9]/g, ''), 10);
+  const hasFin = !isNaN(price) && !isNaN(lot) && lot > 0 && price > 0;
+  return {
+    name, link, status, category,
+    gmp: isNaN(gmp) ? null : gmp,
+    gmpPct: isNaN(gmpPct) ? null : gmpPct,
+    price: isNaN(price) ? null : price,
+    lot: isNaN(lot) ? null : lot,
+    pe: row['~P/E'] && row['~P/E'] !== '--' ? stripTags(row['~P/E']) : null,
+    sub: row['Sub'] && row['Sub'] !== '-' ? stripTags(row['Sub']) : null,
+    ipoSize: stripTags(row['IPO Size'] || '') || null,
+    rating: (stripTags(row['Rating'] || '').match(/🔥/g) || []).length,
+    anchor: stripTags(row['Anchor'] || '').includes('✅'),
+    investment: hasFin ? price * lot : null,
+    profitPerLot: hasFin && !isNaN(gmp) ? gmp * lot : null,
+    estListingPrice: !isNaN(price) && !isNaN(gmp) ? price + gmp : null,
+    open: row['~Srt_Open'] || null,
+    close: row['~Srt_Close'] || null,
+    boa: row['~Srt_BoA_Dt'] || null,
+    listing: row['~Str_Listing'] || null,
+    updated: stripTags(row['Updated-On'] || ''),
+    actual: findActualListing(row)
+  };
+}
+
+// InvestorGain may add the real listing price / gain to rows after listing.
+// Field names aren't documented, so look for them by name and use them if present.
+function findActualListing(row) {
+  let price = null, gainPct = null;
+  for (const [k, v] of Object.entries(row)) {
+    if (v === null || v === undefined || v === '' || v === '-' || v === '--') continue;
+    const key = k.toLowerCase();
+    if (!key.includes('list')) continue;
+    const n = toNum(stripTags(v));
+    if (isNaN(n)) continue;
+    if (/gain|return|%/.test(key)) gainPct = gainPct ?? n;
+    else if (/price|open/.test(key) && !/est/.test(key)) price = price ?? n;
+  }
+  return price !== null || gainPct !== null ? { price, gainPct } : null;
+}
+
+const DAY = 86400000;
+function isRecentlyListed(x) {
+  if (x.status === 'U' || isOpen(x.status)) return false;
+  const t = dateVal(x.listing);
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  return t !== Infinity && t <= today.getTime() && t >= today.getTime() - 30 * DAY;
+}
+
+function saveCache(rows) { try { localStorage.setItem(IPO_CACHE_KEY, JSON.stringify(rows)); } catch (_) {} }
+function loadCache() { try { return JSON.parse(localStorage.getItem(IPO_CACHE_KEY)); } catch (_) { return null; } }
+
+// One loader, used by the first load, the Refresh button and auto-refresh (fix #1).
+// Order: data/ipos.json from this site → InvestorGain directly → last cached copy.
+async function loadIpos() {
+  let rows = null, note = '', warn = false;
+  try {
+    const j = await getJson('data/ipos.json');
+    rows = j.rows;
+    note = 'IPO data as of ' + new Date(j.updated).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+  } catch (_) {
+    try {
+      const j = await getJson(LIVE_IPO_URL());
+      rows = j.reportTableData;
+      note = 'Live from InvestorGain';
+    } catch (_) {
+      rows = loadCache();
+      note = rows ? 'Offline: showing the last saved IPO data' : '';
+      warn = true;
+    }
+  }
+  if (!rows || !rows.length) {
+    $('content').innerHTML = '<div class="status-msg">⚠️ Could not load IPO data. Check your connection and tap Refresh.</div>';
+    $('ipoNotice').innerHTML = '';
+    return false;
+  }
+  if (!warn) saveCache(rows);
+  const parsed = rows.map(parseRow);
+  allIpos = parsed.filter(x => x.status === 'U' || isOpen(x.status));
+  listedIpos = parsed.filter(isRecentlyListed);
+  $('ipoNotice').innerHTML = note ? `<p class="notice${warn ? ' warn' : ''}">${esc(note)}</p>` : '';
+  renderIpos();
+  return !warn;
+}
+
+function filteredIpos() {
+  const f = ipoState.filter;
+  let list = (f === 'listed' ? listedIpos : allIpos).slice();
+  if (f === 'open') list = list.filter(x => isOpen(x.status));
+  else if (f === 'upcoming') list = list.filter(x => x.status === 'U');
+  else if (f === 'mainboard') list = list.filter(x => x.category === 'Mainboard');
+  else if (f === 'sme') list = list.filter(x => x.category === 'SME');
+  const q = ipoState.search.trim().toLowerCase();
+  if (q) list = list.filter(x => x.name.toLowerCase().includes(q));
+  const byNum = (k) => (a, b) => (b[k] ?? -Infinity) - (a[k] ?? -Infinity);
+  const byDate = (k) => (a, b) => dateVal(a[k]) - dateVal(b[k]);
+  const sorts = {
+    profit_desc: byNum('profitPerLot'), gmp_desc: byNum('gmpPct'),
+    close_asc: byDate('close'), listing_asc: byDate('listing'),
+    name_asc: (a, b) => a.name.localeCompare(b.name)
+  };
+  if (f === 'listed' && ipoState.sort === 'listing_asc') {
+    return list.sort((a, b) => dateVal(b.listing) - dateVal(a.listing)); // most recent first
+  }
+  return list.sort(sorts[ipoState.sort]);
+}
+
+function renderListedSummary() {
+  const withGmp = listedIpos.filter(x => x.gmpPct !== null);
+  const avg = withGmp.length ? withGmp.reduce((s, x) => s + x.gmpPct, 0) / withGmp.length : null;
+  const positive = withGmp.filter(x => x.gmpPct > 0).length;
+  const best = withGmp.slice().sort((a, b) => b.gmpPct - a.gmpPct)[0];
+  $('summary').innerHTML = `
+    <div class="card"><div class="label">Listed in last 30 days</div><div class="value">${listedIpos.length}</div><div class="sub">Mainboard ${listedIpos.filter(x => x.category === 'Mainboard').length} · SME ${listedIpos.filter(x => x.category === 'SME').length}</div></div>
+    <div class="card"><div class="label">Average GMP</div><div class="value ${signCls(avg)}">${pct(avg)}</div><div class="sub">Last GMP shown before listing</div></div>
+    <div class="card"><div class="label">Positive GMP</div><div class="value">${positive} of ${withGmp.length}</div><div class="sub">IPOs with GMP above issue price</div></div>
+    <div class="card best"><div class="label">Highest GMP</div><div class="value">${best ? pct(best.gmpPct) : '—'}</div><div class="sub">${best ? esc(best.name) : 'No data'}</div></div>`;
+}
+
+function listedCard(x) {
+  const pc = x.profitPerLot === null ? 'flat' : signCls(x.profitPerLot);
+  const link = safeUrl(x.link);
+  const nameHtml = link ? `<a href="${esc(link)}" target="_blank" rel="noopener">${esc(x.name)}</a>` : esc(x.name);
+  const a = x.actual;
+  let actualHtml = `<div class="sub">Actual listing price: ${link ? `<a href="${esc(link)}" target="_blank" rel="noopener">see InvestorGain</a>` : 'not in the data'}</div>`;
+  if (a) {
+    const gain = a.gainPct ?? (a.price && x.price ? (a.price / x.price - 1) * 100 : null);
+    const diff = gain !== null && x.gmpPct !== null ? gain - x.gmpPct : null;
+    actualHtml = `
+      <div class="profit-box">
+        <div><div class="plabel">Actual listing</div>
+          <div class="pval ${signCls(gain)}" style="font-size:16px">${a.price ? inr(a.price, 2) : ''} ${gain !== null ? '(' + pct(gain) + ')' : ''}</div></div>
+        <div style="text-align:right"><div class="plabel">vs GMP</div>
+          <div class="pval ${signCls(diff)}" style="font-size:16px">${diff !== null ? (diff >= 0 ? 'Beat by ' : 'Missed by ') + Math.abs(diff).toFixed(1) + ' pts' : '—'}</div></div>
+      </div>`;
+  }
+  return `
+  <div class="ipo-card status-listed">
+    <div class="ipo-top">
+      <div>
+        <div class="ipo-name">${nameHtml}</div>
+        <div class="badges">
+          <span class="badge listed">✅ LISTED ${fmtDate(x.listing)}</span>
+          <span class="badge cat">${esc(x.category)}</span>
+        </div>
+      </div>
+      ${x.gmpPct !== null ? `<div class="gmp-pct ${signCls(x.gmpPct)}">GMP ${x.gmpPct > 0 ? '+' : ''}${x.gmpPct}%</div>` : ''}
+    </div>
+    <div class="profit-box">
+      <div><div class="plabel">GMP before listing</div>
+        <div class="pval ${pc}">${x.gmp !== null ? (x.gmp > 0 ? '+' : '') + inr(x.gmp) : '—'}</div></div>
+      <div style="text-align:right"><div class="plabel">GMP profit / lot</div>
+        <div class="pval ${pc}" style="font-size:16px">${x.profitPerLot !== null ? (x.profitPerLot > 0 ? '+' : '') + inr(x.profitPerLot) : '—'}</div></div>
+    </div>
+    ${actualHtml}
+    <div class="details">
+      <div><span class="k">Issue Price</span><span class="v">${x.price !== null ? inr(x.price) : '—'}</span></div>
+      <div><span class="k">GMP Est. Listing</span><span class="v">${x.estListingPrice !== null ? inr(x.estListingPrice) : '—'}</span></div>
+      <div><span class="k">Lot Size</span><span class="v">${x.lot ?? '—'}</span></div>
+      <div><span class="k">Subscription</span><span class="v">${esc(x.sub ?? '—')}</span></div>
+      <div><span class="k">IPO Size</span><span class="v">${esc(x.ipoSize ?? '—')}</span></div>
+      <div><span class="k">P/E</span><span class="v">${esc(x.pe ?? '—')}</span></div>
+    </div>
+    <div class="updated">GMP last updated: ${esc(x.updated || '—')}</div>
+  </div>`;
+}
+
+function renderSummary() {
+  if (ipoState.filter === 'listed') return renderListedSummary();
+  const openCount = allIpos.filter(x => isOpen(x.status)).length;
+  const upcomingCount = allIpos.filter(x => x.status === 'U').length;
+  const openWithProfit = allIpos.filter(x => isOpen(x.status) && x.profitPerLot !== null);
+  const best = allIpos.filter(x => x.profitPerLot !== null).sort((a, b) => b.profitPerLot - a.profitPerLot)[0];
+  const openPotential = openWithProfit.reduce((s, x) => s + Math.max(0, x.profitPerLot), 0);
+  $('summary').innerHTML = `
+    <div class="card"><div class="label">Open IPOs</div><div class="value">${openCount}</div><div class="sub">Accepting applications now</div></div>
+    <div class="card"><div class="label">Upcoming IPOs</div><div class="value">${upcomingCount}</div><div class="sub">Opening soon</div></div>
+    <div class="card best"><div class="label">Best Estimated Profit</div><div class="value">${best ? inr(best.profitPerLot) : '—'}</div><div class="sub">${best ? esc(best.name) + ' (1 lot)' : 'No data'}</div></div>
+    <div class="card"><div class="label">Open IPOs: Combined GMP Profit</div><div class="value">${inr(openPotential)}</div><div class="sub">1 lot in each open IPO, if allotted (not guaranteed)</div></div>`;
+}
+
+function ipoCard(x) {
+  const open = isOpen(x.status);
+  const pc = x.profitPerLot === null ? 'flat' : signCls(x.profitPerLot);
+  const link = safeUrl(x.link);
+  const nameHtml = link ? `<a href="${esc(link)}" target="_blank" rel="noopener">${esc(x.name)}</a>` : esc(x.name);
+  return `
+  <div class="ipo-card ${open ? 'status-open' : 'status-upcoming'}">
+    <div class="ipo-top">
+      <div>
+        <div class="ipo-name">${nameHtml}</div>
+        <div class="badges">
+          ${open ? '<span class="badge open">🟢 OPEN</span>' : '<span class="badge upcoming">🟠 UPCOMING</span>'}
+          <span class="badge cat">${esc(x.category)}</span>
+          ${x.anchor ? '<span class="badge anchor">⚓ Anchor</span>' : ''}
+          ${x.rating ? `<span class="badge cat">${'🔥'.repeat(Math.min(x.rating, 5))}</span>` : ''}
+        </div>
+      </div>
+      ${x.gmpPct !== null ? `<div class="gmp-pct ${signCls(x.gmpPct)}">${x.gmpPct > 0 ? '+' : ''}${x.gmpPct}%</div>` : ''}
+    </div>
+    <div class="profit-box">
+      <div><div class="plabel">Est. Profit / Lot</div>
+        <div class="pval ${pc}">${x.profitPerLot !== null ? (x.profitPerLot > 0 ? '+' : '') + inr(x.profitPerLot) : 'TBA'}</div></div>
+      <div style="text-align:right"><div class="plabel">GMP</div>
+        <div class="pval ${pc}" style="font-size:16px">${x.gmp !== null ? (x.gmp > 0 ? '+' : '') + inr(x.gmp) : '—'}</div></div>
+    </div>
+    <div class="details">
+      <div><span class="k">Price</span><span class="v">${x.price !== null ? inr(x.price) : 'TBA'}</span></div>
+      <div><span class="k">Lot Size</span><span class="v">${x.lot ?? 'TBA'}</span></div>
+      <div><span class="k">Investment</span><span class="v">${x.investment !== null ? inr(x.investment) : 'TBA'}</span></div>
+      <div><span class="k">Est. Listing</span><span class="v">${x.estListingPrice !== null ? inr(x.estListingPrice) : 'TBA'}</span></div>
+      <div><span class="k">IPO Size</span><span class="v">${esc(x.ipoSize ?? '—')}</span></div>
+      <div><span class="k">P/E</span><span class="v">${esc(x.pe ?? '—')}</span></div>
+      <div><span class="k">Subscription</span><span class="v">${esc(x.sub ?? '—')}</span></div>
+      <div><span class="k">Category</span><span class="v">${esc(x.category)}</span></div>
+    </div>
+    <div class="dates">
+      <span>Open<br><b>${fmtDate(x.open)}</b></span>
+      <span>Close<br><b>${fmtDate(x.close)}</b></span>
+      <span>Allotment<br><b>${fmtDate(x.boa)}</b></span>
+      <span>Listing<br><b>${fmtDate(x.listing)}</b></span>
+    </div>
+    <div class="updated">GMP updated: ${esc(x.updated || '—')}</div>
+  </div>`;
+}
+
+function renderIpos() {
+  renderSummary();
+  const list = filteredIpos();
+  const listed = ipoState.filter === 'listed';
+  $('content').innerHTML = list.length
+    ? `<div class="grid">${list.map(listed ? listedCard : ipoCard).join('')}</div>`
+    : `<div class="status-msg">${listed ? 'No IPOs listed in the last 30 days in the data yet.' : 'No IPOs match this filter right now.'}</div>`;
+}
+
+/* ---------- Market ---------- */
+let market = null;
+let news = null;
+
+function sparkline(values, up) {
+  if (!values || values.length < 2) return '';
+  const min = Math.min(...values), max = Math.max(...values), span = max - min || 1;
+  const pts = values.map((v, i) => `${(i / (values.length - 1) * 100).toFixed(1)},${(38 - (v - min) / span * 36).toFixed(1)}`).join(' ');
+  return `<svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-label="Last month trend"><polyline points="${pts}" fill="none" stroke="${up ? '#22c55e' : '#ef4444'}" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>`;
+}
+
+function stockRow(s) {
+  return `<tr><td>${esc(s.name)}<br><span class="sym">${esc(s.symbol.replace('.NS', ''))}</span></td>
+    <td class="r">₹${num(s.price)}</td>
+    <td class="r ${signCls(s.changePct)}">${arrow(s.changePct)} ${pct(s.changePct)}</td></tr>`;
+}
+
+function renderMarket() {
+  if (!market) return;
+  const m = market;
+  $('marketNotice').innerHTML = `<p class="notice">Prices as of ${esc(new Date(m.updated).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }))} · may be delayed</p>`;
+
+  $('indices').innerHTML = m.indices.length ? m.indices.map(i => {
+    const monthChg = i.history && i.history.length > 1 ? (i.price / i.history[0] - 1) * 100 : null;
+    return `<div class="card idx">
+      <div class="label">${esc(i.name)}</div>
+      <div class="value">${num(i.price)}</div>
+      <div class="chg ${signCls(i.change)}">${arrow(i.change)} ${num(Math.abs(i.change))} (${pct(i.changePct)}) today</div>
+      ${sparkline(i.history, (monthChg ?? 0) >= 0)}
+      <div class="sub">1 month: <span class="${signCls(monthChg)}">${pct(monthChg)}</span></div>
+    </div>`;
+  }).join('') : '<div class="status-msg">Index data unavailable right now.</div>';
+
+  const b = m.breadth || { advancers: 0, decliners: 0, unchanged: 0 };
+  const tot = b.advancers + b.decliners + b.unchanged || 1;
+  $('breadthLabel').textContent = `across ${tot} large-cap stocks tracked`;
+  const mood = b.advancers > b.decliners * 1.5 ? 'Broad buying today' : b.decliners > b.advancers * 1.5 ? 'Broad selling today' : 'Mixed market today';
+  $('breadth').innerHTML = `
+    <div style="font-weight:700">${mood}</div>
+    <div class="breadth"><div class="a" style="width:${b.advancers / tot * 100}%"></div><div class="u" style="width:${b.unchanged / tot * 100}%"></div><div class="d" style="width:${b.decliners / tot * 100}%"></div></div>
+    <div class="sub"><span class="pos">▲ ${b.advancers} up</span> · <span class="flat">${b.unchanged} unchanged</span> · <span class="neg">▼ ${b.decliners} down</span></div>`;
+
+  const bySym = Object.fromEntries((m.stocks || []).map(s => [s.symbol, s]));
+  $('alerts').innerHTML = (m.alerts || []).length ? m.alerts.map(a => {
+    const s = bySym[a.symbol];
+    const icon = a.type === 'big_move' ? (s && s.changePct > 0 ? '🚀' : '⚠️') : a.type === 'near_high' ? '🏔️' : '📉';
+    return `<div class="alert"><div>${icon} <b>${esc(a.name)}</b> <span class="what">${esc(a.text)}</span></div>
+      ${s ? `<span class="${signCls(s.changePct)}">₹${num(s.price)} · ${pct(s.changePct)}</span>` : ''}</div>`;
+  }).join('') : '<div class="alert"><span class="what">No unusual moves among the tracked stocks right now.</span></div>';
+
+  $('gainers').innerHTML = (m.gainers || []).map(stockRow).join('') || '<tr><td class="flat">No data</td></tr>';
+  $('losers').innerHTML = (m.losers || []).map(stockRow).join('') || '<tr><td class="flat">No data</td></tr>';
+  renderInNews();
+}
+
+function renderInNews() {
+  if (!market || !news) return;
+  const bySym = Object.fromEntries((market.stocks || []).map(s => [s.symbol, s]));
+  const counts = {};
+  const dayAgo = Date.now() - 36 * 3600 * 1000;
+  for (const n of news.items) {
+    if (n.published && new Date(n.published) < dayAgo) continue;
+    for (const sym of n.stocks || []) (counts[sym] = counts[sym] || []).push(n);
+  }
+  const rows = Object.entries(counts).sort((a, b) => b[1].length - a[1].length).slice(0, 10);
+  $('inNews').innerHTML = rows.length ? rows.map(([sym, items]) => {
+    const s = bySym[sym];
+    const link = safeUrl(items[0].link);
+    return `<tr><td><b>${esc(s ? s.name : sym)}</b><br><span class="sym">${link ? `<a href="${esc(link)}" target="_blank" rel="noopener">${esc(items[0].title)}</a>` : esc(items[0].title)}</span></td>
+      <td class="r">${items.length} ${items.length === 1 ? 'story' : 'stories'}</td>
+      <td class="r ${s ? signCls(s.changePct) : 'flat'}">${s ? pct(s.changePct) : ''}</td></tr>`;
+  }).join('') : '<tr><td class="flat">No tracked stocks in the headlines right now.</td></tr>';
+}
+
+async function loadMarket() {
+  try { market = await getJson('data/market.json'); renderMarket(); return true; }
+  catch (_) {
+    $('indices').innerHTML = '<div class="status-msg">Market data isn’t available yet. It appears after the first automatic update.</div>';
+    return false;
+  }
+}
+
+/* ---------- News ---------- */
+let newsState = { cat: 'all', search: '' };
+
+function renderNews() {
+  if (!news) return;
+  const bySym = Object.fromEntries(((market && market.stocks) || []).map(s => [s.symbol, s]));
+  const q = newsState.search.trim().toLowerCase();
+  const list = news.items.filter(n =>
+    (newsState.cat === 'all' || n.category === newsState.cat) &&
+    (!q || n.title.toLowerCase().includes(q) || (n.stocks || []).some(sym => (bySym[sym]?.name || sym).toLowerCase().includes(q))));
+  $('newsNotice').innerHTML = `<p class="notice">${list.length} headlines · updated ${esc(timeAgo(news.updated))}</p>`;
+  $('newsList').innerHTML = list.length ? list.slice(0, 80).map(n => {
+    const link = safeUrl(n.link);
+    const tags = (n.stocks || []).map(sym => {
+      const s = bySym[sym];
+      const cls = s ? (s.changePct > 0 ? 'up' : s.changePct < 0 ? 'down' : 'flat') : 'flat';
+      return `<span class="badge ${cls}">${esc(s ? s.name : sym.replace('.NS', ''))}${s ? ' ' + pct(s.changePct) : ''}</span>`;
+    }).join('');
+    return `<div class="news-item">
+      ${link ? `<a href="${esc(link)}" target="_blank" rel="noopener">${esc(n.title)}</a>` : `<span>${esc(n.title)}</span>`}
+      <div class="news-meta"><span>${esc(n.source)}</span><span>·</span><span>${esc(timeAgo(n.published))}</span>${tags}</div>
+    </div>`;
+  }).join('') : '<div class="status-msg">No headlines match.</div>';
+}
+
+async function loadNews() {
+  try { news = await getJson('data/news.json'); renderNews(); renderInNews(); return true; }
+  catch (_) {
+    $('newsList').innerHTML = '<div class="status-msg">News isn’t available yet. It appears after the first automatic update.</div>';
+    return false;
+  }
+}
+
+/* ---------- refresh + countdown ---------- */
+const REFRESH_SECONDS = 300;
+let countdownVal = REFRESH_SECONDS;
+let loading = false;
+
+async function refreshAll() {
+  if (loading) return;
+  loading = true;
+  const btn = $('refreshBtn');
+  btn.classList.add('spin'); btn.disabled = true;
+  try {
+    const [ipoOk] = await Promise.all([loadIpos(), loadMarket(), loadNews()]);
+    $('lastUpdated').textContent = (ipoOk ? 'Checked ' : 'Offline · ') + new Date().toLocaleTimeString('en-IN', { timeStyle: 'short' });
+  } finally {
+    btn.classList.remove('spin'); btn.disabled = false;
+    countdownVal = REFRESH_SECONDS;
+    loading = false;
+  }
+}
+
+// Only counts down while the page is visible and not already loading (fix #4).
+setInterval(() => {
+  if (document.hidden || loading) return;
+  if (--countdownVal <= 0) { refreshAll(); return; }
+  const m = Math.floor(countdownVal / 60), s = countdownVal % 60;
+  $('countdown').textContent = `next refresh ${m}:${String(s).padStart(2, '0')}`;
+}, 1000);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && countdownVal < REFRESH_SECONDS - 60) refreshAll();
+});
+
+/* ---------- events ---------- */
+$('refreshBtn').addEventListener('click', refreshAll);
+$('views').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  document.querySelectorAll('#views button').forEach(x => x.classList.toggle('active', x === b));
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + b.dataset.view));
+  try { localStorage.setItem('ipo-tracker-view', b.dataset.view); } catch (_) {}
+});
+$('tabs').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('active', x === b));
+  ipoState.filter = b.dataset.filter; renderIpos();
+});
+$('searchInput').addEventListener('input', (e) => { ipoState.search = e.target.value; renderIpos(); });
+$('sortSelect').addEventListener('change', (e) => { ipoState.sort = e.target.value; renderIpos(); });
+$('newsTabs').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  document.querySelectorAll('#newsTabs button').forEach(x => x.classList.toggle('active', x === b));
+  newsState.cat = b.dataset.cat; renderNews();
+});
+$('newsSearch').addEventListener('input', (e) => { newsState.search = e.target.value; renderNews(); });
+
+try {
+  const v = localStorage.getItem('ipo-tracker-view');
+  if (v) document.querySelector(`#views button[data-view="${v}"]`)?.click();
+} catch (_) {}
+
+refreshAll();
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./service-worker.js').catch(console.warn));
+}
+</script>
+</body>
+</html>
